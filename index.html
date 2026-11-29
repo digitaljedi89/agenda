@@ -216,6 +216,25 @@ input,textarea{font:inherit;color:inherit}
 .scrim.on{opacity:1;pointer-events:auto}
 .sheet{position:fixed;z-index:41;left:50%;top:50%;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 60px);transform:translate(-50%,-50%);border-radius:26px;background:rgba(30,30,34,.86);backdrop-filter:blur(40px) saturate(1.6);-webkit-backdrop-filter:blur(40px) saturate(1.6);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14),0 40px 120px rgba(0,0,0,.6);display:none;flex-direction:column;overflow:hidden}
 .sheet.open{display:flex}
+/* ---------- search ---------- */
+#qsheet{width:min(560px,calc(100vw - 32px));height:min(600px,calc(100vh - 60px))}
+.q-bar{display:flex;align-items:center;gap:10px;margin:16px 18px 8px;padding:0 14px;border-radius:14px;background:rgba(118,118,128,.16)}
+.q-bar svg{width:18px;height:18px;flex:none;color:var(--dim)}
+.q-bar input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:17px;padding:14px 0;caret-color:var(--accent);color:var(--text)}
+.q-bar input::placeholder{color:#55555b}
+.q-bar input::-webkit-search-cancel-button{display:none}
+.q-bar .q-x{font-size:15px;color:var(--accent);padding:6px 2px;flex:none}
+.q-body{overflow:auto;padding:2px 12px 16px;display:flex;flex-direction:column}
+.q-hd{font-family:var(--head);font-size:11px;letter-spacing:.2em;font-weight:700;color:var(--dim);padding:14px 10px 6px;display:flex;justify-content:space-between}
+.q-hd span{font-family:var(--mono);font-weight:400;letter-spacing:.08em}
+.q-body .row.kb{background:rgba(10,132,255,.16)}
+.q-body .row .bar.tk{border-radius:50%;width:9px;height:9px;align-self:center;margin:0 -2.75px}
+.q-body .row.done .txt b{color:var(--dim);text-decoration:line-through}
+.q-body mark{background:none;color:var(--accent);font-weight:700}
+.q-hint{font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--dim2);text-align:center;padding:12px 0 2px}
+@media (max-width:900px){#qsheet .q-hint{display:none}.q-body .row.kb{background:none}.actions{gap:6px}.today-btn{padding:0 10px}}
+@media (max-width:420px){.brand{display:none}}
+@media (max-width:380px){.actions .icon{width:33px;height:33px}.today-btn{height:33px}}
 .grab{display:none;justify-content:center;padding:8px 0 0;cursor:grab;touch-action:none}
 .grab i{width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.25)}
 .sh-top{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 6px}
@@ -432,6 +451,7 @@ input,textarea{font:inherit;color:inherit}
       <button class="icon" id="prev" aria-label="Previous"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
       <button class="today-btn" id="todayBtn">TODAY</button>
       <button class="icon" id="next" aria-label="Next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+      <button class="icon" id="searchBtn" aria-label="Search" title="Search (⌘K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg></button>
       <button class="icon bell acct" id="bellBtn" aria-label="Account and notifications"><svg class="sring" viewBox="0 0 42 42"><circle class="trk" cx="21" cy="21" r="19.5"/><circle class="arc" cx="21" cy="21" r="19.5"/></svg><span class="ini" id="acctIni"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg></span><i class="dot"></i></button>
       <button class="icon add" id="addBtn" aria-label="New"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
@@ -472,6 +492,11 @@ input,textarea{font:inherit;color:inherit}
   <div class="grab"><i></i></div>
   <div class="sh-top"><span style="width:52px"></span><span class="t">ACCOUNT</span><button id="nDone" class="save">Done</button></div>
   <div class="sh-body" id="nBody"></div>
+</div>
+<div class="sheet" id="qsheet" role="dialog" aria-modal="true" aria-label="Search">
+  <div class="grab"><i></i></div>
+  <div class="q-bar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20 20"/></svg><input id="qIn" type="search" placeholder="Search events, tasks &amp; notes" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button class="q-x" id="qClose">Cancel</button></div>
+  <div class="q-body" id="qBody"></div>
 </div>
 <div class="banners" id="banners"></div>
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo">UNDO</button></div>
@@ -1760,12 +1785,138 @@ setInterval(checkDue, 15000);
 setInterval(() => { if (SYNC.user && document.visibilityState === 'visible') loadFeeds(); }, 10 * 60000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkDue(); if (SYNC.user) { fullSync(); flushApple(); if (Date.now() - FEEDS.at > 5 * 60000) loadFeeds(); } else if (PUSH.sub && Date.now() - PUSH.lastSync > 6e5) syncReminders(); const p = $('.page.current'); if (p) drawNow(p); } });
 
+/* ================= search ================= */
+let qSel = 0, qIds = [];
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function hilite(text, terms) {
+  let h = esc(text); if (!terms.length) return h;
+  const re = new RegExp('(' + terms.map(t => esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+  return h.replace(re, '<mark>$1</mark>');
+}
+function searchRowHTML(i, terms, idx) {
+  const isTask = i.type === 'task';
+  const d = i.date ? fromKey(i.date) : null;
+  const dateTxt = d ? d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() !== new Date().getFullYear() ? 'numeric' : undefined }).toUpperCase() : 'NO DATE';
+  const calName = !i.readonly && i.cal ? (APPLE.calendars.find(c => c.id === i.cal) || {}).name : null;
+  const src = i.readonly ? ' · ↗ ' + esc((i.feedName || '').toUpperCase()) : calName ? ' · ↗ ' + esc(calName.toUpperCase()) : '';
+  const nt = norm(i.notes), hit = terms.find(t => nt.includes(t) && !norm(i.title).includes(t));
+  let note = '';
+  if (hit) { const at = Math.max(0, nt.indexOf(hit) - 18); note = `<small style="display:block;letter-spacing:0;font-family:var(--body);opacity:.8">${at ? '…' : ''}${hilite(i.notes.slice(at, at + 70), terms)}</small>`; }
+  const when = i.start ? fmt(i.start) : isTask ? (i.done ? 'DONE' : 'TASK') : 'ALL-DAY';
+  return `<div class="row ${isTask && i.done ? 'done' : ''} ${i.readonly ? 'shared' : ''} ${idx === qSel ? 'kb' : ''}" data-id="${i.id}" data-q="${idx}" style="--c:${i.color}">
+    <span class="bar ${isTask ? 'tk' : ''}"></span>
+    <div class="txt"><b>${hilite(i.title || 'Untitled', terms)}</b><small>${dateTxt}${src}</small>${note}</div>
+    <div class="when">${when}</div></div>`;
+}
+function runSearch() {
+  const raw = $('#qIn').value, terms = norm(raw).split(/\s+/).filter(Boolean), tk = todayKey();
+  const body = $('#qBody'); let groups;
+  if (!terms.length) {
+    const up = allItems().filter(i => i.date && i.date >= tk && !(i.type === 'task' && i.done)).sort((a, b) => a.date.localeCompare(b.date) || sorter(a, b)).slice(0, 8);
+    groups = [['COMING UP', up]];
+  } else {
+    const hits = allItems().filter(i => { const hay = norm([i.title, i.notes, i.feedName, i.type, i.date && fromKey(i.date).toLocaleDateString(undefined, { month: 'long' })].join(' ')); return terms.every(t => hay.includes(t)); });
+    const score = i => terms.every(t => norm(i.title).includes(t)) ? 0 : 1;
+    const up = hits.filter(i => i.date && i.date >= tk).sort((a, b) => score(a) - score(b) || a.date.localeCompare(b.date) || sorter(a, b));
+    const past = hits.filter(i => i.date && i.date < tk).sort((a, b) => score(a) - score(b) || b.date.localeCompare(a.date) || sorter(a, b));
+    const nod = hits.filter(i => !i.date);
+    groups = [['UPCOMING', up], ['NO DATE', nod], ['PAST', past]];
+  }
+  qIds = []; let html = '', n = 0;
+  for (const [label, list] of groups) {
+    if (!list.length) continue;
+    const shown = list.slice(0, 40);
+    html += `<div class="q-hd">${label}<span>${list.length}</span></div>` + shown.map(i => { qIds.push(i.id); return searchRowHTML(i, terms, n++); }).join('');
+  }
+  if (qSel >= qIds.length) qSel = Math.max(0, qIds.length - 1);
+  body.innerHTML = html || (terms.length ? emptyHTML(`Nothing matches “${esc(raw.trim())}”.`) : emptyHTML('Nothing coming up. Type to search everything.'));
+  if (!isMobile()) body.insertAdjacentHTML('beforeend', '<div class="q-hint">↑ ↓ TO MOVE · ↵ TO OPEN · ESC TO CLOSE</div>');
+  $$('.row', body).forEach(r => r.classList.toggle('kb', +r.dataset.q === qSel));
+}
+function moveQ(d) {
+  if (!qIds.length) return;
+  qSel = (qSel + d + qIds.length) % qIds.length;
+  $$('#qBody .row').forEach(r => r.classList.toggle('kb', +r.dataset.q === qSel));
+  const el = $(`#qBody .row[data-q="${qSel}"]`); if (el) el.scrollIntoView({ block: 'nearest' });
+}
+function openSearch(src) {
+  if (activeSheet === $('#qsheet')) { $('#qIn').select(); return; }
+  if (activeSheet) activeSheet.classList.remove('open');
+  qSel = 0;
+  presentSheet($('#qsheet'), src || $('#searchBtn'), () => {
+    const sh = $('#qsheet');
+    if (!isMobile()) sh.style.cssText = '';
+    else sh.style.maxHeight = 'calc(100% - var(--sat) - 14px)';
+    runSearch();
+    $('#qIn').focus({ preventScroll: true }); $('#qIn').select();
+  });
+}
+function openFromSearch(id) { closeSheet(); openItemById(id); }
+
+/* ================= two-finger trackpad swipe (wheel deltaX) ================= */
+function tiltPage(page, p) {
+  const dir = p < 0 ? 1 : -1, ang = Math.pow(Math.abs(p), .85) * 70;
+  page.style.transformOrigin = dir > 0 ? 'left center' : 'right center';
+  page.style.transform = `perspective(1800px) rotateY(${dir > 0 ? -ang : ang}deg)`;
+  page.style.filter = `blur(${Math.abs(p) * 4}px)`;
+  const sh = page.querySelector('.shade');
+  sh.style.background = `linear-gradient(${dir > 0 ? 90 : 270}deg, rgba(0,0,0,0), rgba(0,0,0,.7))`;
+  sh.style.opacity = Math.abs(p) * 1.2;
+}
+function settlePage(page, p) {
+  const from = page.style.transform, blur = Math.abs(p) * 4, sh = page.querySelector('.shade'), shade = parseFloat(sh.style.opacity) || 0;
+  const a = anim(page, [{ transform: from || 'none', filter: `blur(${blur}px)` }, { transform: 'perspective(1800px) rotateY(0deg)', filter: 'blur(0)' }], { duration: 520, easing: SPRING });
+  anim(sh, [{ opacity: shade }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+  page.style.transform = ''; page.style.filter = '';
+  a.finished.then(() => { sh.style.opacity = 0; }).catch(() => {});
+}
+let wh = null;
+const WHEEL_COMMIT = 90;   // px of finger travel to turn the page
+function onWheel(e) {
+  if (e.ctrlKey || activeSheet || S.view === 'tasks' || drag) return; // ctrl = pinch-zoom
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerWidth : 1;
+  const dx = e.deltaX * unit, dy = e.deltaY * unit;
+  if (wh && wh.locked) { // page already turned: swallow the momentum tail of this same swipe
+    if (Math.abs(dx) >= Math.abs(dy)) e.preventDefault();
+    clearTimeout(wh.end); wh.end = setTimeout(() => { wh = null; }, 240);
+    return;
+  }
+  if (!wh) {
+    if (busy || Math.abs(dx) < 1.5 || Math.abs(dx) < Math.abs(dy) * 1.3) return; // vertical scrolling stays normal
+    const page = $('.page.current'); if (!page) return;
+    wh = { acc: 0, page, w: page.offsetWidth, p: 0 };
+  }
+  e.preventDefault();
+  wh.acc -= dx;
+  wh.p = Math.max(-1, Math.min(1, wh.acc / Math.max(wh.w * .55, 240)));
+  tiltPage(wh.page, wh.p);
+  clearTimeout(wh.end);
+  if (Math.abs(wh.acc) > WHEEL_COMMIT) {
+    const dir = wh.acc < 0 ? 1 : -1, page = wh.page;
+    const from = page.style.transform, blur = Math.abs(wh.p) * 4, shade = parseFloat(page.querySelector('.shade').style.opacity) || 0;
+    wh.locked = true; wh.end = setTimeout(() => { wh = null; }, 240);
+    nav(dir, { from, blur, shade });
+    return;
+  }
+  wh.end = setTimeout(() => { const w = wh; wh = null; if (w && !w.locked) settlePage(w.page, w.p); }, 140);
+}
+
 /* ================= events ================= */
 function bind() {
   $('#seg').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (b) setView(b.dataset.v); });
   $('#prev').onclick = () => nav(-1);
   $('#next').onclick = () => nav(1);
   $('#todayBtn').onclick = goToday;
+  $('#searchBtn').onclick = e => openSearch(e.currentTarget);
+  $('#qClose').onclick = closeSheet;
+  $('#qIn').addEventListener('input', () => { qSel = 0; runSearch(); $('#qBody').scrollTop = 0; });
+  $('#qIn').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); moveQ(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); moveQ(-1); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (qIds[qSel]) openFromSearch(qIds[qSel]); else $('#qIn').blur(); }
+  });
+  $('#qBody').addEventListener('mousemove', e => { const r = e.target.closest('.row[data-q]'); if (r && +r.dataset.q !== qSel) { qSel = +r.dataset.q; $$('#qBody .row').forEach(x => x.classList.toggle('kb', x === r)); } });
+  $('#stage').addEventListener('wheel', onWheel, { passive: false });
   $('#addBtn').onclick = e => openSheet(null, e.currentTarget);
   $('#brand').onclick = replayIntro;
   $('#bellBtn').onclick = e => openNotif(e.currentTarget);
@@ -1802,6 +1953,7 @@ function bind() {
       if (act.dataset.act === 'toggleDone') return toggleCompleted(act);
     }
     const idEl = e.target.closest('.row[data-id], .ev[data-id], .chip[data-id]');
+    if (idEl && e.target.closest('#qsheet')) { e.stopPropagation(); return openFromSearch(idEl.dataset.id); }
     if (idEl && !e.target.closest('#sheet')) { if (e.target.closest('#nsheet')) { const id = idEl.dataset.id; closeSheet().then(() => openItemById(id)); return; } }
     if (idEl && !e.target.closest('#sheet') && !e.target.closest('#nsheet')) { const it = findItem(idEl.dataset.id); if (it) return openSheet(it, idEl); }
     const day = e.target.closest('[data-day]');
@@ -1838,12 +1990,14 @@ function bind() {
   };
 
   document.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K' || e.key === 'f' || e.key === 'F') && activeSheet !== $('#sheet') && activeSheet !== $('#nsheet')) { e.preventDefault(); return openSearch(); }
     if (e.target.matches('input,textarea')) { if (e.key === 'Escape') closeSheet(); return; }
     if (activeSheet) { if (e.key === 'Escape') closeSheet(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'ArrowLeft') nav(-1);
     else if (e.key === 'ArrowRight') nav(1);
     else if (e.key === 't' || e.key === 'T') goToday();
+    else if (e.key === '/') { e.preventDefault(); openSearch(); }
     else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); openSheet(null, $('#addBtn')); }
     else if (['1', '2', '3', '4'].includes(e.key)) setView(['day', 'week', 'month', 'tasks'][+e.key - 1]);
     else if (e.key === 'Escape' && S.view === 'day') setView('month');
