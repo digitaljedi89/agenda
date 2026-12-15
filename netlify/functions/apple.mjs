@@ -8,7 +8,7 @@
 import { getStore } from '@netlify/blobs';
 import { userIdFromToken, bearer } from '../lib/auth.mjs';
 import { seal, unseal } from '../lib/secure.mjs';
-import { basicAuth, discover, listCalendars, putEvent, deleteEvent, buildICS, agendaUid, AuthError } from '../lib/caldav.mjs';
+import { basicAuth, discover, listCalendars, putEvent, deleteEvent, buildICS, agendaUid, AuthError, RRULE_OK, validTz } from '../lib/caldav.mjs';
 
 const view = rec => rec ? { connected: true, appleId: rec.appleId, calendars: rec.calendars.map(({ id, name, color, canWrite, shared }) => ({ id, name, color, canWrite, shared })) } : { connected: false, calendars: [] };
 const fail = (msg, status = 400) => new Response(msg, { status });
@@ -52,6 +52,13 @@ export default async (req) => {
       if (!it.id || !it.title || !it.date) return fail('Event is missing a title or date.');
       const ev = { id: String(it.id).slice(0, 40), title: String(it.title).slice(0, 200), notes: String(it.notes || '').slice(0, 2000), allDay: !!it.allDay, date: String(it.date).slice(0, 10), endDate: it.endDate ? String(it.endDate).slice(0, 10) : null, startUtc: it.startUtc, endUtc: it.endUtc };
       if (!ev.allDay && (isNaN(Date.parse(ev.startUtc)) || isNaN(Date.parse(ev.endUtc || ev.startUtc)))) return fail('Event time is invalid.');
+      if (it.rrule != null) {
+        // repeating event: only a strict subset of RRULE is accepted
+        if (!RRULE_OK.test(String(it.rrule))) return fail('Repeat rule is invalid.');
+        ev.rrule = String(it.rrule);
+        ev.exdates = (Array.isArray(it.exdates) ? it.exdates : []).map(String).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).slice(0, 500);
+        if (!ev.allDay && validTz(it.tz) && /^\d{2}:\d{2}$/.test(it.startLocal || '') && /^\d{2}:\d{2}$/.test(it.endLocal || '')) { ev.tz = it.tz; ev.startLocal = it.startLocal; ev.endLocal = it.endLocal; }
+      }
       await putEvent(auth, cal.href, agendaUid(ev.id), buildICS(ev));
       return Response.json({ ok: true });
     }

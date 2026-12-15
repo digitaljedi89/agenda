@@ -72,6 +72,22 @@ Then:
 Limits: events Agenda creates are owned by Agenda — if your wife edits one in Apple Calendar, Agenda won't pick up her change.
 Tasks stay in Agenda only. To revoke access, delete the app-specific password at account.apple.com (or tap Disconnect).
 
+## Repeating events
+
+When adding or editing an event, set **Repeat**: every day, every weekday, every week, every 2 weeks, every month,
+every year, or **Custom** (every *N* days / weeks / months / years, and for weeks, which days). **End repeat** can be
+*Never* or *On date*.
+
+Editing or deleting one date of a repeating event asks **This Event Only** or **All Future Events**, like Apple Calendar.
+Changing the repeat rule itself always applies from that date forward. Alerts fire for every occurrence.
+Repeating events saved to an Apple calendar repeat there too (with your time zone, so times hold across daylight saving).
+
+One time, for sync: in Supabase → SQL Editor, run
+```sql
+alter table public.agenda_items add column if not exists repeat jsonb;
+```
+Until you do, repeating events still work on each device, and the account panel shows this reminder.
+
 ## Shared calendars by public link (alternative, read-only)
 
 If you'd rather not connect an Apple ID: the calendar owner turns on **Public Calendar** → **Share Link** in Calendar → ⓘ,

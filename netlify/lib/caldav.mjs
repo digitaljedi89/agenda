@@ -101,11 +101,57 @@ function fold(line) {
 const dateOnly = k => k.replace(/-/g, '');
 const nextDay = k => { const d = new Date(k + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 export const agendaUid = id => `agenda-${id}@darkmatterlabs.ca`;
+// --- repeating events ---
+export const RRULE_OK = /^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;INTERVAL=([1-9]|[1-9]\d))?(;BYDAY=(SU|MO|TU|WE|TH|FR|SA)(,(SU|MO|TU|WE|TH|FR|SA)){0,6};WKST=SU)?(;UNTIL=\d{8}(T\d{6}Z)?)?$/;
+export function validTz(tz) { if (typeof tz !== 'string' || !/^[A-Za-z_+\-\/0-9]{1,64}$/.test(tz)) return false; try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true; } catch { return false; } }
+// minutes east of UTC for a zone at an instant
+function zoneOffset(tz, t) {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(t));
+  const g = k => +p.find(x => x.type === k).value;
+  return Math.round((Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - t) / 60000);
+}
+const fmtOff = m => (m < 0 ? '-' : '+') + String(Math.floor(Math.abs(m) / 60)).padStart(2, '0') + String(Math.abs(m) % 60).padStart(2, '0');
+const BYD = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+// VTIMEZONE built from the zone's real transitions in the event's year, as yearly rules (e.g. 2nd Sunday of March)
+export function vtimezone(tz, year) {
+  const trans = []; let prev = zoneOffset(tz, Date.UTC(year, 0, 1));
+  for (let d = 1; d <= 366; d++) {
+    const t = Date.UTC(year, 0, 1) + d * 864e5, o = zoneOffset(tz, t);
+    if (o === prev) continue;
+    let lo = t - 864e5, hi = t; // binary-search the minute it changes
+    while (hi - lo > 60000) { const mid = lo + Math.floor((hi - lo) / 120000) * 60000; if (zoneOffset(tz, mid) === prev) lo = mid; else hi = mid; }
+    trans.push({ at: hi, from: prev, to: o }); prev = o;
+  }
+  const L = ['BEGIN:VTIMEZONE', `TZID:${tz}`];
+  if (!trans.length) L.push('BEGIN:STANDARD', 'DTSTART:19700101T000000', `TZOFFSETFROM:${fmtOff(prev)}`, `TZOFFSETTO:${fmtOff(prev)}`, 'END:STANDARD');
+  for (const x of trans) {
+    const local = new Date(x.at + x.from * 60000), dom = local.getUTCDate(), mon = local.getUTCMonth();
+    const dim = new Date(Date.UTC(local.getUTCFullYear(), mon + 1, 0)).getUTCDate();
+    const nth = dom + 7 > dim ? -1 : Math.ceil(dom / 7);
+    const kind = x.to > x.from ? 'DAYLIGHT' : 'STANDARD';
+    const stamp = local.toISOString().replace(/[-:]/g, '').slice(0, 15);
+    L.push(`BEGIN:${kind}`, `DTSTART:${stamp}`, `TZOFFSETFROM:${fmtOff(x.from)}`, `TZOFFSETTO:${fmtOff(x.to)}`, `RRULE:FREQ=YEARLY;BYMONTH=${mon + 1};BYDAY=${nth}${BYD[local.getUTCDay()]}`, `END:${kind}`);
+  }
+  L.push('END:VTIMEZONE');
+  return L;
+}
+const localStamp = (k, hm) => `${dateOnly(k)}T${hm.replace(':', '')}00`;
+
 export function buildICS(e) {
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dark Matter Labs//Agenda//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+  const zoned = !!(e.rrule && !e.allDay && e.tz);
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dark Matter Labs//Agenda//EN', 'CALSCALE:GREGORIAN',
+    ...(zoned ? vtimezone(e.tz, +e.date.slice(0, 4)) : []), 'BEGIN:VEVENT',
     `UID:${agendaUid(e.id)}`, `DTSTAMP:${icsTime(new Date())}`, `LAST-MODIFIED:${icsTime(new Date())}`];
   if (e.allDay) { L.push(`DTSTART;VALUE=DATE:${dateOnly(e.date)}`, `DTEND;VALUE=DATE:${dateOnly(e.endDate || nextDay(e.date))}`); }
+  else if (zoned) { L.push(`DTSTART;TZID=${e.tz}:${localStamp(e.date, e.startLocal)}`, `DTEND;TZID=${e.tz}:${localStamp(e.date, e.endLocal)}`); }
   else { L.push(`DTSTART:${icsTime(new Date(e.startUtc))}`, `DTEND:${icsTime(new Date(e.endUtc || e.startUtc))}`); }
+  if (e.rrule) {
+    L.push(`RRULE:${e.rrule}`);
+    if (e.exdates && e.exdates.length) {
+      if (e.allDay) L.push(`EXDATE;VALUE=DATE:${e.exdates.map(dateOnly).join(',')}`);
+      else if (zoned) L.push(`EXDATE;TZID=${e.tz}:${e.exdates.map(k => localStamp(k, e.startLocal)).join(',')}`);
+    }
+  }
   L.push(`SUMMARY:${esc(e.title)}`);
   if (e.notes) L.push(`DESCRIPTION:${esc(e.notes)}`);
   L.push('X-DML-AGENDA:1', 'END:VEVENT', 'END:VCALENDAR');
